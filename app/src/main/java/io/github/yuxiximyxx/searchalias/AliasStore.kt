@@ -106,13 +106,26 @@ object AliasStore {
     }
 
     /**
-     * 别名命中判定（规格定版）：查询词与别名做不区分大小写的
-     * 包含匹配——别名包含查询词即命中（含前缀场景，逐字输入
-     * 时从首字起就能命中）。
+     * 别名命中判定（规格定版）：查询词先归一化（小写、去首尾
+     * 空白），任一路径命中即算命中：
+     * - 原文：别名包含查询词（中文查询走这条；含前缀场景，
+     *   逐字输入时从首字起就能命中）；
+     * - 全拼：查询是纯拉丁字母时，别名的拼音全拼（去声调、
+     *   无空格，如 weibo）包含查询词（前缀是包含的特例）；
+     * - 首字母：别名拼音的音节首字母串（如 wb）以查询词
+     *   开头（前缀匹配）。
+     * 拼音展开见 [Pinyin]（系统 ICU Han-Latin）；ICU 不可用
+     * 时自动只剩原文一条，不影响其余行为。别名本身是英文/
+     * 字母时无拼音展开，原文匹配照常。
      */
     fun matches(alias: String, query: String): Boolean {
         val q = query.trim().lowercase(Locale.ROOT)
         if (q.isEmpty()) return false
-        return alias.lowercase(Locale.ROOT).contains(q)
+        if (alias.lowercase(Locale.ROOT).contains(q)) return true
+        if (!q.all { it in 'a'..'z' }) return false
+        val forms = Pinyin.forms(alias) ?: return false
+        if (forms.full.contains(q)) return true
+        if (forms.initials.startsWith(q)) return true
+        return false
     }
 }

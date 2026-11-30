@@ -50,13 +50,13 @@ jobs:
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "release apk: $SRC"
-          cp "$SRC" dist/SearchAlias-1.0.0-release.apk
+          cp "$SRC" dist/SearchAlias-1.0.1-release.apk
           ls -lh dist
 
       - name: Verify signature
         run: |
           SDK=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$SDK/apksigner" verify --print-certs dist/SearchAlias-1.0.0-release.apk
+          "$SDK/apksigner" verify --print-certs dist/SearchAlias-1.0.1-release.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -68,12 +68,20 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: SearchAlias 1.0.0 — 荣耀搜索应用别名首版
+          tag_name: v1.0.1
+          name: SearchAlias 1.0.1 — 别名支持拼音与首字母搜索
           body: |
-            ## 搜索别名 1.0.0
+            ## 搜索别名 1.0.1
 
             给应用起别名，在荣耀搜索里搜别名也能搜到它。
+
+            本版变化：别名匹配补上拼音与首字母——给应用
+            设了中文别名后，除了搜别名原文，还能搜全拼
+            （如 weibo）和拼音首字母（如 wb）命中，与
+            荣耀搜索对应用原名的匹配能力齐平。拼音由
+            系统 ICU 转写生成；个别机型 ICU 不可用时
+            自动退回只按原文匹配，不影响其他功能。
+            多音字按系统默认读音，不做特殊处理。
 
             用法：
             1. 在 LSPosed 里给本模块勾选「荣耀搜索」
@@ -89,8 +97,9 @@ jobs:
             命中的应用并入应用类结果；别名表经模块自带
             的 ContentProvider 直供，搜索进程现读。
 
-            真机验证点：给微信加别名（如 wx）后，荣耀
-            搜索搜 wx 应出现微信；搜原名结果不变。
+            真机验证点：给 Matter 加别名「微博」后，
+            荣耀搜索搜「微博」、weibo、wb 都应出现
+            Matter；搜原名结果不变。
 
             关闭办法：在 LSPosed 里停用模块并强停一次
             荣耀搜索，即恢复原样。

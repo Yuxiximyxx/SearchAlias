@@ -484,10 +484,11 @@ private fun AliasInputPage(
         }
         Spacer(modifier = Modifier.height(24.dp))
         Button(
-            text = "保存",
             onClick = onSave,
             modifier = Modifier.fillMaxWidth(),
-        )
+        ) {
+            Text(text = "保存")
+        }
     }
 }
 

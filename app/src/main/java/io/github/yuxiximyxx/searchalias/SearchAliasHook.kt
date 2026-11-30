@@ -2,7 +2,7 @@ package io.github.yuxiximyxx.searchalias
 
 import android.content.Context
 import android.content.pm.PackageManager
-import de.robv.android.xposed.AndroidAppHelper
+import android.app.AndroidAppHelper
 import de.robv.android.xposed.IXposedHookLoadPackage
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge

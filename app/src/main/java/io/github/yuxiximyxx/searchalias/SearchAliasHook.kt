@@ -1,6 +1,7 @@
 package io.github.yuxiximyxx.searchalias
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.app.AndroidAppHelper
 import de.robv.android.xposed.IXposedHookLoadPackage
@@ -33,8 +34,9 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
  * - 注入项 AppItemData 的字段填法对齐宿主自己的两个构造
  *   模板（tz8.h 与 qz8.g）：packageName / appName /
  *   isKeywordHit=true，父类 LocalCommonData 的 title /
- *   pkgName / identifier 同步填；无参构造器存在（全默认值），
- *   反射新建后逐个 setter 填即可。
+ *   pkgName / identifier 同步填，intentUri 按宿主点击协议
+ *   合成（见 buildAppItem 的点击链注）；无参构造器存在
+ *   （全默认值），反射新建后逐个 setter 填即可。
  *
  * 注入规则：
  * - 关键词取应用楼层自带的 keyword（楼层由组装方按本次
@@ -135,7 +137,7 @@ class SearchAliasHook : IXposedHookLoadPackage {
         for (pkg in matchedPkgs) {
             if (pkg in existingPkgs) continue
             val label = appLabel(pm, pkg) ?: continue // 未安装/已卸载：跳过
-            injected.add(buildAppItem(classLoader, pkg, label))
+            injected.add(buildAppItem(classLoader, pm, pkg, label))
         }
         if (injected.isEmpty()) return
 
@@ -173,10 +175,28 @@ class SearchAliasHook : IXposedHookLoadPackage {
      * 按宿主模板（tz8.h / qz8.g）构造一个 AppItemData：
      * 无参构造（全默认值）后填 packageName / appName /
      * isKeywordHit 与父类 LocalCommonData 的 title / pkgName /
-     * identifier。图标不填——应用楼层按包名取图标（与宿主
-     * 给索引命中项的口径一致，待真机验）。
+     * identifier。图标不填——应用楼层按包名取图标（真机已
+     * 验：显示正常）。
+     *
+     * 点击链（v1.0.1 补，静态定案）：两个宿主模板都会给
+     * 父类填 intentUri（tz8 经 g() 抄 CommonItem.url、qz8.g
+     * 抄 Suggestion.intentData）；消费方是应用项 ViewHolder
+     * 的点击处理 ava.I——intentUri 为 null 时整个启动段被
+     * 跳过、只剩埋点，点击毫无反应（v1.0.0 真机实证）。
+     * 非空时它先按原文是否含 "user=0" 过分身门（p0a.n）、
+     * 再查应用已装（p0a.l），然后 parseUri 成外层 Intent
+     * 交给 y40.e 启动：y40.e 从外层 Intent 读 int 型 extra
+     * "user" 与 String 型 extra "intent"（内层启动 Intent
+     * 的 URI 串），解出组件后走桌面 SEARCH_APPS_CLICK
+     * 协议打开应用。故注入项必须按同一格式合成 intentUri，
+     * 见 [buildIntentUri]。
      */
-    private fun buildAppItem(classLoader: ClassLoader, pkg: String, label: String): Any {
+    private fun buildAppItem(
+        classLoader: ClassLoader,
+        pm: PackageManager,
+        pkg: String,
+        label: String,
+    ): Any {
         val itemClass = XposedHelpers.findClass(CLASS_APP_ITEM_DATA, classLoader)
         val item = XposedHelpers.newInstance(itemClass)
         XposedHelpers.callMethod(item, "setPackageName", pkg)
@@ -185,7 +205,33 @@ class SearchAliasHook : IXposedHookLoadPackage {
         XposedHelpers.callMethod(item, "setTitle", label)
         XposedHelpers.callMethod(item, "setPkgName", pkg)
         XposedHelpers.callMethod(item, "setIdentifier", pkg)
+        val intentUri = buildIntentUri(pm, pkg)
+        if (intentUri != null) {
+            XposedHelpers.callMethod(item, "setIntentUri", intentUri)
+        }
         return item
+    }
+
+    /**
+     * 按宿主点击协议合成 intentUri：外层 Intent 带两个
+     * extra——user=0（主用户；序列化后原文含 "user=0"，
+     * 正好过消费方的分身门）与 intent=目标应用启动 Intent
+     * 的 URI 串（显式组件，y40.e 解出后能 resolve 并交给
+     * 桌面打开）。启动 Intent 取不到（应用无桌面入口）时
+     * 返回 null，该项退回 v1.0.0 的不可点状态，不影响显示。
+     */
+    private fun buildIntentUri(pm: PackageManager, pkg: String): String? {
+        return try {
+            val launch = pm.getLaunchIntentForPackage(pkg) ?: return null
+            val inner = launch.toUri(Intent.URI_INTENT_SCHEME)
+            val outer = Intent()
+            outer.putExtra("user", 0)
+            outer.putExtra("intent", inner)
+            outer.toUri(Intent.URI_INTENT_SCHEME)
+        } catch (t: Throwable) {
+            diag("build intentUri FAILED for $pkg: ${t.javaClass.name}: ${t.message}")
+            null
+        }
     }
 
     private fun diag(message: String) {

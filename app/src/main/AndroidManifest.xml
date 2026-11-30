@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 应用列表可见性（最小化声明）：设置页要枚举「有启动入口
+         的应用」供选别名目标，只声明 MAIN+LAUNCHER 意图查询，
+         不申请 QUERY_ALL_PACKAGES。 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+        </intent>
+    </queries>
+
+    <application
+        android:label="@string/app_name"
+        android:description="@string/app_subtitle"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:extractNativeLibs="false"
+        android:enableOnBackInvokedCallback="false"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SearchAlias">
+
+        <activity
+            android:name=".MainActivity"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|mnc|colorMode|density|fontScale|fontWeightAdjustment|keyboard|layoutDirection|locale|mcc|navigation|smallestScreenSize|touchscreen|uiMode"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
+            </intent-filter>
+        </activity>
+
+        <!-- 别名配置直供（荣耀工具箱 v1.6.5 起的已验范式）：
+             hook 在荣耀搜索进程里经 call("get") 现读别名表，
+             数据源是设置页写的镜像偏好。配置不含敏感信息，
+             exported、不做调用方校验（同工具箱各 ConfigProvider
+             口径）；除 call("get") 外不提供任何读写方法。 -->
+        <provider
+            android:name=".AliasConfigProvider"
+            android:authorities="io.github.yuxiximyxx.searchalias.config"
+            android:exported="true" />
+
+        <!-- Xposed Module 声明（传统 API） -->
+        <meta-data
+            android:name="xposedmodule"
+            android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="给应用起别名，在荣耀搜索里搜别名也能搜到它（别名在设置里添加）。" />
+        <meta-data
+            android:name="xposedminversion"
+            android:value="82" />
+        <meta-data
+            android:name="xposedscope"
+            android:resource="@array/xposedscope" />
+    </application>
+
+</manifest>

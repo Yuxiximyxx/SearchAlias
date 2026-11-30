@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">搜索别名</string>
+    <string name="app_subtitle">给应用起别名，在荣耀搜索里搜别名也能搜到它</string>
+
+    <!-- 作用域：荣耀搜索（结果组装在它的进程里）
+         + 本应用（LSPosed 惯例，设置页自身无 hook 行为） -->
+    <string-array name="xposedscope">
+        <item>com.hihonor.search</item>
+        <item>io.github.yuxiximyxx.searchalias</item>
+    </string-array>
+</resources>
